@@ -1,0 +1,6 @@
+DMSans-Medium.ttf (wght 500) and DMSans-Bold.ttf (wght 700) are static
+instances at opsz 14 of the variable DM Sans 4.004, made with fontTools.
+Their ascender and descender are both 77 units lower than the original
+ones, so that the text sits higher in its line.
+Copyright 2014 The DM Sans Project Authors (https://github.com/googlefonts/dm-fonts).
+They are under the SIL Open Font License, Version 1.1, in OFL.txt.

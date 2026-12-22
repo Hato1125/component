@@ -1,0 +1,9 @@
+Solar.ttf and Solar-Fill.ttf are made from the icons of Solar by 480 Design
+in @iconify-json/solar 1.2.13: the style Outline, with its lines grown from
+1.5 wide to 2.25, and the style Bold. The paths of each icon are joined into
+one, and only the names that both styles have are kept.
+https://www.figma.com/community/file/1166831539721848736
+
+Solar is available under the Creative Commons Attribution 4.0
+International License:
+https://creativecommons.org/licenses/by/4.0/

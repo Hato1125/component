@@ -21,6 +21,9 @@ pub fn build(builder: *std.Build) void {
         },
     });
 
+    // An application loads the fonts through this path.
+    builder.addNamedLazyPath("assets", builder.path("assets"));
+
     const unit_tests = builder.addTest(.{
         .root_module = module,
     });

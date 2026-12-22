@@ -1,0 +1,3 @@
+NotoSansJP-Medium.otf (wght 500) and NotoSansJP-Bold.otf (wght 700) are
+static instances of the variable Noto Sans JP by Google, made with fontTools.
+They are under the SIL Open Font License, Version 1.1, in OFL.txt.
