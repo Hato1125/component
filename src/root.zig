@@ -28,8 +28,12 @@ pub const Icon = @import("design/icons.zig").Icon;
 const ink = @import("shared/ink.zig");
 pub const Ink = ink.Ink;
 pub const themed = ink.themed;
+const menu_zig = @import("overlay/menu.zig");
+pub const menu = menu_zig.menu;
+pub const menuItem = menu_zig.menuItem;
 pub const page = @import("layout/page.zig").page;
 pub const pages = @import("layout/pages.zig").pages;
+pub const popup = @import("overlay/popup.zig").popup;
 pub const radio = @import("control/radio.zig").radio;
 pub const scaffold = @import("layout/scaffold.zig").scaffold;
 pub const scroll = @import("layout/scroll.zig").scroll;
@@ -60,5 +64,6 @@ test {
     std.testing.refAllDecls(@This());
     _ = @import("field_tests.zig");
     _ = @import("layout_tests.zig");
+    _ = @import("overlay_tests.zig");
     _ = @import("tests.zig");
 }
