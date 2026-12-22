@@ -1,0 +1,23 @@
+.{
+    .name = .component,
+    .version = "0.0.0",
+    .fingerprint = 0x49fea157d429ea66,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{
+        .kumiki = .{
+            .url = "git+https://github.com/Hato1125/kumiki.git?ref=dev#d50cf4b98b3c124d82ca2346f1de0564f8469116",
+            .hash = "kumiki-0.0.0-irSIWRMTBAAzbF5jBt-CZzb6rrliIF1bBQ76quQSlj6k",
+        },
+        .zlinter = .{
+            .url = "git+https://github.com/KurtWagner/zlinter?ref=0.17.x#e1f92a1159a36fa301730596f742d0f66e60908d",
+            .hash = "zlinter-0.0.1-OjQ08aZsFgB3c_awcIosz3PylM-2Xui24XuPsEONY3n1",
+            .lazy = true,
+        },
+    },
+    .paths = .{
+        "LICENSE",
+        "build.zig",
+        "build.zig.zon",
+        "src",
+    },
+}
