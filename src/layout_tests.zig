@@ -240,3 +240,328 @@ test "a page that fits does not scroll and starts at the top" {
     scene.turn(-2);
     try std.testing.expectEqual(@as(f32, 0), offsetOf(scene));
 }
+
+const Board = struct {
+    carrying: bool = false,
+    locked: bool = false,
+    taps: u32 = 0,
+    drops: u32 = 0,
+    last: c.Drag = .{},
+    over_target: bool = false,
+
+    pub const view = c.themed(themeOf, ui.row(.{
+        c.drag(ui.shape(.rectangle)
+            .frame(.{
+                .width = 80,
+                .height = 40,
+            })
+            .onTap(tap))
+            .bind(c.at(Board, "carrying"))
+            .on(drop)
+            .disable(isLocked),
+        ui.shape(.rectangle)
+            .frame(.{
+                .width = 80,
+                .height = 40,
+            })
+            .onHover(hoverTarget),
+    })
+        .gap(20));
+
+    fn themeOf() c.Theme {
+        return .{};
+    }
+
+    fn isLocked(self: *const Board) bool {
+        return self.locked;
+    }
+
+    fn tap(self: *Board) void {
+        self.taps += 1;
+    }
+
+    fn drop(self: *Board, carried: c.Drag) void {
+        self.drops += 1;
+        self.last = carried;
+    }
+
+    fn hoverTarget(self: *Board, hover: ui.input.Hover) void {
+        self.over_target = hover.phase != .leave;
+    }
+};
+
+const CarryValues = struct {
+    offset: ui.Point,
+    scale: ui.Scale,
+};
+
+fn carryOf(node: anytype) ?CarryValues {
+    const Node = @TypeOf(node.*);
+    if (comptime @hasField(Node, "values")) {
+        const Values = @FieldType(Node, "values");
+        if (comptime @hasField(Values, "offset") and @hasField(Values, "scale")) {
+            return .{
+                .offset = node.values.offset,
+                .scale = node.values.scale,
+            };
+        }
+    }
+    if (comptime @hasField(Node, "children")) {
+        inline for (0..node.children.len) |i|
+            if (carryOf(&node.children[i])) |found| return found;
+    }
+
+    return null;
+}
+
+const DragScene = struct {
+    rt: *Runtime,
+    tree: ui.tree.Tree(Board),
+
+    const size: ui.Extent = .{
+        .width = 300,
+        .height = 120,
+    };
+
+    fn init(board: Board) !DragScene {
+        const rt = try std.testing.allocator.create(Runtime);
+        rt.* = .init(std.testing.allocator);
+        rt.now = 1;
+        const scene: DragScene = .{
+            .rt = rt,
+            .tree = try .create(rt, board),
+        };
+        scene.settle();
+
+        return scene;
+    }
+
+    fn deinit(self: DragScene) void {
+        self.tree.destroy();
+        self.rt.deinit();
+        std.testing.allocator.destroy(self.rt);
+    }
+
+    fn step(self: DragScene, seconds: f64) void {
+        self.rt.now += seconds;
+        _ = self.tree.update(size);
+    }
+
+    fn settle(self: DragScene) void {
+        _ = self.tree.update(size);
+        self.rt.now += 2;
+        _ = self.tree.update(size);
+    }
+
+    fn carried(self: DragScene) CarryValues {
+        return carryOf(&self.tree.region.node).?;
+    }
+};
+
+test "a dragged view follows the pointer, shrinks while held, and returns on drop" {
+    const scene: DragScene = try .init(.{});
+    defer scene.deinit();
+
+    const start: ui.Point = .{
+        .x = 20,
+        .y = 20,
+    };
+    const to: ui.Point = .{
+        .x = 130,
+        .y = 30,
+    };
+
+    scene.rt.events.button(.{
+        .phase = .down,
+        .at = start,
+    });
+    _ = scene.tree.update(DragScene.size);
+    try std.testing.expect(!scene.tree.state().carrying);
+
+    scene.rt.events.pointerMoved(.{
+        .x = 28,
+        .y = 20,
+    });
+    scene.rt.events.pointerMoved(to);
+    _ = scene.tree.update(DragScene.size);
+    try std.testing.expect(scene.tree.state().carrying);
+    try std.testing.expect(scene.tree.state().over_target);
+    try std.testing.expectEqual(to.minus(start), scene.carried().offset);
+
+    scene.step(0.02);
+    try std.testing.expect(scene.carried().scale.by < 1);
+
+    scene.settle();
+    try std.testing.expectApproxEqAbs(@as(f32, 0.95), scene.carried().scale.by, 0.001);
+
+    scene.rt.events.button(.{
+        .phase = .up,
+        .at = to,
+    });
+    _ = scene.tree.update(DragScene.size);
+    try std.testing.expect(!scene.tree.state().carrying);
+    try std.testing.expectEqual(@as(u32, 1), scene.tree.state().drops);
+    try std.testing.expectEqual(@as(u32, 0), scene.tree.state().taps);
+    try std.testing.expectEqual(start, scene.tree.state().last.start);
+    try std.testing.expectEqual(to, scene.tree.state().last.at);
+    try std.testing.expectEqual(to.minus(start), scene.tree.state().last.delta);
+
+    scene.step(0.02);
+    try std.testing.expect(scene.carried().offset.x > 0);
+    try std.testing.expect(scene.carried().offset.x < to.x - start.x);
+
+    scene.settle();
+    try std.testing.expectEqual(ui.Point{}, scene.carried().offset);
+    try std.testing.expectApproxEqAbs(@as(f32, 1), scene.carried().scale.by, 0.001);
+}
+
+test "a plain click inside drag still reaches onTap" {
+    const scene: DragScene = try .init(.{});
+    defer scene.deinit();
+
+    const at: ui.Point = .{
+        .x = 20,
+        .y = 20,
+    };
+    scene.rt.events.button(.{
+        .phase = .down,
+        .at = at,
+    });
+    scene.rt.events.pointerMoved(.{
+        .x = 22,
+        .y = 20,
+    });
+    scene.rt.events.button(.{
+        .phase = .up,
+        .at = .{
+            .x = 22,
+            .y = 20,
+        },
+    });
+    scene.settle();
+
+    try std.testing.expectEqual(@as(u32, 1), scene.tree.state().taps);
+    try std.testing.expectEqual(@as(u32, 0), scene.tree.state().drops);
+    try std.testing.expect(!scene.tree.state().carrying);
+}
+
+test "Escape and window deactivation cancel a drag without dropping" {
+    const scene: DragScene = try .init(.{});
+    defer scene.deinit();
+
+    const start: ui.Point = .{
+        .x = 20,
+        .y = 20,
+    };
+    const moved: ui.Point = .{
+        .x = 60,
+        .y = 20,
+    };
+
+    scene.rt.events.button(.{
+        .phase = .down,
+        .at = start,
+    });
+    scene.rt.events.pointerMoved(moved);
+    _ = scene.tree.update(DragScene.size);
+    try std.testing.expect(scene.tree.state().carrying);
+
+    scene.rt.events.key(.{ .key = .escape });
+    scene.rt.events.button(.{
+        .phase = .up,
+        .at = moved,
+    });
+    scene.settle();
+    try std.testing.expect(!scene.tree.state().carrying);
+    try std.testing.expectEqual(@as(u32, 0), scene.tree.state().drops);
+    try std.testing.expectEqual(ui.Point{}, scene.carried().offset);
+
+    scene.rt.events.button(.{
+        .phase = .down,
+        .at = start,
+    });
+    scene.rt.events.pointerMoved(moved);
+    _ = scene.tree.update(DragScene.size);
+    try std.testing.expect(scene.tree.state().carrying);
+
+    scene.rt.events.activate(false);
+    scene.settle();
+    try std.testing.expect(!scene.tree.state().carrying);
+    try std.testing.expectEqual(@as(u32, 0), scene.tree.state().drops);
+}
+
+test "a disabled drag does not pick up the view" {
+    const scene: DragScene = try .init(.{ .locked = true });
+    defer scene.deinit();
+
+    const start: ui.Point = .{
+        .x = 20,
+        .y = 20,
+    };
+    scene.rt.events.button(.{
+        .phase = .down,
+        .at = start,
+    });
+    scene.rt.events.pointerMoved(.{
+        .x = 40,
+        .y = 20,
+    });
+    scene.rt.events.pointerMoved(.{
+        .x = 80,
+        .y = 20,
+    });
+    scene.rt.events.button(.{
+        .phase = .up,
+        .at = .{
+            .x = 80,
+            .y = 20,
+        },
+    });
+    scene.settle();
+
+    try std.testing.expect(!scene.tree.state().carrying);
+    try std.testing.expectEqual(@as(u32, 0), scene.tree.state().drops);
+    try std.testing.expectEqual(ui.Point{}, scene.carried().offset);
+}
+
+test "drag scale can be customized" {
+    const custom = struct {
+        pub const view = c.themed(themeOf, c.drag(ui.shape(.rectangle)
+            .frame(.{
+            .width = 60,
+            .height = 40,
+        }))
+            .scale(0.9));
+
+        fn themeOf() c.Theme {
+            return .{};
+        }
+    };
+
+    const rt = try std.testing.allocator.create(Runtime);
+    defer std.testing.allocator.destroy(rt);
+    rt.* = .init(std.testing.allocator);
+    defer rt.deinit();
+    rt.now = 1;
+
+    const tree: ui.tree.Tree(custom) = try .create(rt, .{});
+    defer tree.destroy();
+    _ = tree.update(DragScene.size);
+
+    rt.events.button(.{
+        .phase = .down,
+        .at = .{
+            .x = 10,
+            .y = 10,
+        },
+    });
+    rt.events.pointerMoved(.{
+        .x = 40,
+        .y = 10,
+    });
+    _ = tree.update(DragScene.size);
+    rt.now += 2;
+    _ = tree.update(DragScene.size);
+
+    try std.testing.expectApproxEqAbs(@as(f32, 0.9), carryOf(&tree.region.node).?.scale.by, 0.001);
+}
