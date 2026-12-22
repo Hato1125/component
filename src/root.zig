@@ -11,6 +11,8 @@ pub const ghostButton = button_zig.ghostButton;
 pub const toggleButton = button_zig.toggleButton;
 pub const check = @import("control/check.zig").check;
 pub const divider = @import("display/divider.zig").divider;
+pub const Editor = @import("control/Editor.zig");
+pub const field = @import("control/field.zig").field;
 const icon_zig = @import("display/icon.zig");
 pub const filled = icon_zig.filled;
 pub const glyph = icon_zig.glyph;
@@ -42,5 +44,6 @@ pub const Tone = tokens.Tone;
 
 test {
     std.testing.refAllDecls(@This());
+    _ = @import("field_tests.zig");
     _ = @import("tests.zig");
 }
