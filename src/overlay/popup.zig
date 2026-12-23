@@ -11,7 +11,7 @@ pub const gap = space.xs;
 pub const closed = false;
 
 const duration: f32 = 0.15;
-const tint_opacity: f32 = 0.4;
+const tint_opacity: f32 = 0.8;
 const shown_scale: f32 = 1;
 const hidden_scale: f32 = 0.95;
 const fade = ui.tween(.{
